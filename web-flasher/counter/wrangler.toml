@@ -1,0 +1,12 @@
+# Deploy: cd web-flasher/counter && npx wrangler deploy
+name = "crosspoint-thai-counter"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://thaitop.github.io"
+
+# Create with: npx wrangler kv namespace create COUNTS, then paste the id here.
+[[kv_namespaces]]
+binding = "COUNTS"
+id = "6cd1ab0048be4ecab52f8126fa7a02e6"

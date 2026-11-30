@@ -6,6 +6,8 @@ const FLASH_MODULE = "https://esm.sh/esp-web-tools@10.5.2/dist/flash.js?deps=esp
 const ESPTOOL_MODULE = "https://esm.sh/esptool-js@0.7.1";
 const TABLE_READ_TIMEOUT_MS = 15000;
 const DISCONNECT_TIMEOUT_MS = 2000;
+// Install counter (web-flasher/counter); empty turns counting off.
+const COUNTER_URL = "https://crosspoint-thai-counter.thaitoptecs.workers.dev";
 
 function withTimeout(promise, ms, message) {
   let timer;
@@ -199,6 +201,7 @@ async function runFlash(device) {
           showProgress(device, STEPS[step][0], 0);
         } else if (event.state === "finished") {
           busy = false;
+          if (COUNTER_URL) navigator.sendBeacon(`${COUNTER_URL}/flash/${device.id}`);
           showDone(device);
         } else if (event.state === "error") {
           busy = false;
@@ -237,6 +240,18 @@ window.addEventListener("beforeunload", (event) => {
   if (busy) event.preventDefault();
 });
 
+// Install total in the hero; stays hidden until the first install or on failure.
+if (COUNTER_URL) {
+  fetch(`${COUNTER_URL}/count`)
+    .then((r) => r.json())
+    .then(({ total }) => {
+      if (!(total > 0)) return;
+      document.querySelector("[data-flash-total]").textContent = total.toLocaleString("th-TH");
+      document.querySelector("[data-flash-count]").hidden = false;
+    })
+    .catch(() => {});
+}
+
 const supported = "serial" in navigator && window.isSecureContext;
 for (const card of document.querySelectorAll("[data-flash]")) {
   const button = card.querySelector("[data-flash-start]");
@@ -247,6 +262,7 @@ for (const card of document.querySelectorAll("[data-flash]")) {
     continue;
   }
   const device = {
+    id: card.dataset.device,
     manifest: card.dataset.flash,
     name: card.dataset.name,
     chip: card.dataset.chip,
