@@ -302,6 +302,24 @@ code {
   text-align: left;
   white-space: nowrap;
 }
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.installs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 8px 16px;
+  background: var(--primary);
+  color: var(--yellow);
+  font: 400 0.875rem/1.43 var(--text);
+}
+.installs strong {
+  font: 700 0.875rem/1.43 var(--mono);
+}
 
 .fan {
   position: relative;
