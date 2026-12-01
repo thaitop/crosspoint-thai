@@ -127,7 +127,7 @@ def check_bin(site: Path, name: str) -> list[str]:
 
 def check_site(site: Path) -> list[str]:
     problems = []
-    for name in ("flasher.js", "partitions.js", "style.css", "devices.json"):
+    for name in ("flasher.js", "partitions.js", "release-info.js", "style.css", "devices.json"):
         if not (site / name).is_file():
             problems.append(f"missing {name}")
     if problems:

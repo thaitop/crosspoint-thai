@@ -276,7 +276,9 @@ cache layout ของบทหนังสือถูกเพิ่มเว�
 1. แก้ `thai_release = N` ใน `[crosspoint]` ของ `platformio.ini` ทั้ง `thai-2.0.0` และ
    `thai-eink4plus` แล้ว push ทั้งสอง branch
 2. ติด tag `th-N` ที่ commit ของ `thai-2.0.0` และ `th-N-plus` ที่ commit ของ `thai-eink4plus` แล้ว push tag
-3. สร้าง release `th-N` บน GitHub แบบ **pre-release**
+3. สร้าง release `th-N` บน GitHub แบบ **pre-release** ในคำอธิบายมีบรรทัด `มีอะไรใหม่:` ตามด้วยรายการ `- `
+   (ข้อย่อยเว้นสองช่อง) หน้าเว็บติดตั้งจะแสดงรายการนี้ทุกรุ่น ข้อที่เป็นของรุ่นเดียวให้กำกับ เช่น `(E-Ink4-Plus)`
+   ถ้าแก้คำอธิบายภายหลัง ต้องรัน workflow `pages-flasher.yml` ใหม่ หน้าเว็บจึงจะเปลี่ยน
 4. workflow `release-thai.yml` เช็กเลขทั้งสอง branch, build ทุกรุ่น, แนบไฟล์
    (รวมไฟล์ OTA `crosspoint-th-N-<รุ่น>.bin`), เปลี่ยนเป็น release ล่าสุด และ deploy หน้าเว็บติดตั้ง
    ถ้าล้มเหลว release ยังเป็น pre-release ซึ่ง OTA และหน้าเว็บไม่เห็น

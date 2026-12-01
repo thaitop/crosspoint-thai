@@ -1,6 +1,7 @@
 // Thai install dialog around ESP Web Tools' flash(). flash() owns chip
 // detection, build selection, writing and reset; this file owns the UI.
 import { layoutProblem, needsLayoutCheck, TABLE_OFFSET, TABLE_SIZE } from "./partitions.js";
+import { formatSize, formatThaiDate, inlineSegments } from "./release-info.js";
 
 const FLASH_MODULE = "https://esm.sh/esp-web-tools@10.5.2/dist/flash.js?deps=esptool-js@0.7.1";
 const ESPTOOL_MODULE = "https://esm.sh/esptool-js@0.7.1";
@@ -283,6 +284,60 @@ function brandOf(radio) {
   return radio.closest("[data-brand]").dataset.brand;
 }
 
+const RELEASES_URL = "https://github.com/thaitop/crosspoint-thai/releases";
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// Release text is placed with textContent only; **bold** becomes <strong>.
+function richText(tag, text) {
+  const node = el(tag);
+  for (const segment of inlineSegments(text)) {
+    node.append(segment.bold ? el("strong", "", segment.text) : document.createTextNode(segment.text));
+  }
+  return node;
+}
+
+function notesList(notes) {
+  const list = el("ul");
+  for (const note of notes) {
+    const item = richText("li", note.text);
+    if (note.items.length) {
+      const sub = el("ul");
+      for (const text of note.items) sub.append(richText("li", text));
+      item.append(sub);
+    }
+    list.append(item);
+  }
+  return list;
+}
+
+// The latest release's number, size, date and what's new, from the manifest.
+async function showReleaseInfo(panel) {
+  const box = panel.querySelector("[data-release-info]");
+  if (!box || box.dataset.loaded) return;
+  box.dataset.loaded = "1";
+  try {
+    const m = await fetch(panel.dataset.flash).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+    const meta = [m.size ? formatSize(m.size) : "", m.date ? formatThaiDate(m.date) : ""].filter(Boolean).join(" · ");
+    box.append(el("p", "release-title", `CrossPoint ภาษาไทย ${m.version}`));
+    if (meta) box.append(el("p", "release-meta", meta));
+    if (Array.isArray(m.notes) && m.notes.length) {
+      box.append(el("p", "release-heading", "มีอะไรใหม่"), notesList(m.notes));
+    }
+    const link = el("a", "release-link", "ดูรุ่นก่อนหน้า");
+    link.href = RELEASES_URL;
+    box.append(link);
+    box.hidden = false;
+  } catch {
+    // No manifest (local preview or a failed fetch): the install button still works.
+  }
+}
+
 function showPanel(id) {
   let shown = null;
   for (const panel of panels) {
@@ -291,6 +346,7 @@ function showPanel(id) {
   }
   emptyPrompt.hidden = shown !== null;
   for (const radio of deviceRadios) radio.checked = radio.value === id;
+  if (shown) showReleaseInfo(shown);
   if (shown) history.replaceState(null, "", `#install-${id}`);
   else if (location.hash.startsWith("#install-")) history.replaceState(null, "", "#install");
   return shown;

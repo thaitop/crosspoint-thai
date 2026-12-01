@@ -582,6 +582,42 @@ code {
   line-height: 1.6;
 }
 
+.release-info {
+  border: 1px solid var(--primary);
+  border-radius: 16px;
+  padding: 20px 24px;
+  background: var(--yellow-soft);
+  line-height: 1.6;
+}
+.release-title {
+  font: 600 1.125rem/1.4 var(--text);
+}
+.release-meta {
+  margin-top: 2px;
+  font: 400 0.875rem/1.43 var(--mono);
+  color: var(--muted);
+}
+.release-heading {
+  margin-top: 16px;
+  font-weight: 600;
+}
+.release-info ul {
+  margin-top: 6px;
+  padding-left: 1.3rem;
+}
+.release-info ul ul {
+  margin-top: 2px;
+}
+.release-info li + li {
+  margin-top: 4px;
+}
+.release-link {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--primary);
+  font-weight: 600;
+}
+
 details.sd {
   border-top: 1px dashed var(--primary);
   padding-top: 20px;

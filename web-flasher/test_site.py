@@ -3,6 +3,8 @@
 Run: python3 -m unittest discover -s web-flasher -p 'test_*.py' -v
 """
 
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -15,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from assemble import assemble  # noqa: E402
+from assemble import assemble, parse_notes  # noqa: E402
 from check_site import check_site, load_devices  # noqa: E402
 
 BIN_BYTES = 2_000_000
@@ -31,7 +33,7 @@ def fake_factory(nvs_offset=0x9000, nvs_size=0x5000, total=BIN_BYTES) -> bytes:
 def make_site(tmp: Path) -> Path:
     site = tmp / "site"
     site.mkdir()
-    for name in ("index.html", "style.css", "flasher.js", "partitions.js", "favicon.svg", "devices.json"):
+    for name in ("index.html", "style.css", "flasher.js", "partitions.js", "release-info.js", "favicon.svg", "devices.json"):
         shutil.copy(HERE / name, site / name)
     shutil.copytree(HERE / "images", site / "images")
     for png in (HERE.parent / "docs" / "images" / "thai").glob("*.png"):
@@ -68,6 +70,42 @@ class SiteTest(unittest.TestCase):
     def test_date_tag_kept(self):
         assemble(self.site, "th-2026.11.28", "2026-11-27")
         self.assertEqual(self.manifest("x4pro")["version"], "th-2026.11.28")
+
+    NOTES = "intro\n\nมีอะไรใหม่:\n- A **b**\n  - a1\n- C\n\n### ไฟล์\n- x"
+    PARSED = [{"text": "A **b**", "items": ["a1"]}, {"text": "C", "items": []}]
+
+    def test_notes_parsed(self):
+        self.assertEqual(parse_notes(self.NOTES), self.PARSED)
+
+    def test_notes_stop_at_heading(self):
+        body = "มีอะไรใหม่:\n- A\n\nplain paragraph\n- not this"
+        self.assertEqual(parse_notes(body), [{"text": "A", "items": []}])
+        self.assertEqual(parse_notes("มีอะไรใหม่:\n- A\n### ไฟล์\n- x"), [{"text": "A", "items": []}])
+
+    def test_notes_crlf(self):
+        self.assertEqual(parse_notes(self.NOTES.replace("\n", "\r\n")), self.PARSED)
+
+    def test_notes_missing(self):
+        self.assertEqual(parse_notes("no section here\n- a"), [])
+
+    def test_manifest_notes_and_size(self):
+        assemble(self.site, "th-4", "2026-12-01", self.NOTES)
+        x4pro = self.manifest("x4pro")
+        self.assertEqual(x4pro["notes"], self.PARSED)
+        parts = sum((self.site / part["path"]).stat().st_size for part in x4pro["builds"][0]["parts"])
+        self.assertEqual(x4pro["size"], parts)
+        self.assertEqual(self.manifest("picco")["size"], (self.site / "picco-firmware.bin").stat().st_size)
+        self.assertEqual(check_site(self.site), [])
+
+    def test_warns_when_notes_section_missing(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(assemble(self.site, "th-4", "2026-12-01", "## มีอะไรใหม่\n- A"), [])
+        self.assertIn("::warning::", out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assemble(self.site, "th-4", "2026-12-01", self.NOTES)
+        self.assertNotIn("::warning::", out.getvalue())
 
     def test_split_manifest_parts(self):
         assemble(self.site, "th-test", "2026-12-01")
