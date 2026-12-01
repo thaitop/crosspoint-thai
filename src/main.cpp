@@ -62,6 +62,7 @@
 #include "util/Gray16Tuning.h"
 #include "util/PluginEvents.h"
 #include "util/ScreenshotUtil.h"
+#include "util/SerialAudioTest.h"
 #include "util/SlideSwitch.h"
 #include "util/Timezones.h"
 
@@ -600,6 +601,9 @@ static bool holdSleepWhileUsbPowered() {
 // Enter deep sleep mode
 void enterDeepSleep(bool fromTimeout = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
+#if CROSSPOINT_SERIAL_AUDIO_TEST
+  stopSerialAudioTest();  // before the SD card shuts down under the playback task
+#endif
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 
   // Light off first: plugin delivery and Sync On Sleep below can hold the device
@@ -1124,6 +1128,10 @@ void loop() {
         logSerial.write(buf, bufferSize);
         logSerial.printf("SCREENSHOT_END\n");
       }
+#if CROSSPOINT_SERIAL_AUDIO_TEST
+      else if (handleSerialAudioCommand(cmd)) {
+      }
+#endif
 #if CROSSPOINT_GRAY16_TUNING
       else {
         handleGray16Command(cmd);

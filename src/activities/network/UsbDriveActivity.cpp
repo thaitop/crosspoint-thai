@@ -8,6 +8,7 @@
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "components/UITheme.h"
+#include "util/SerialAudioTest.h"
 
 namespace fui = freeink::ui;
 
@@ -22,6 +23,9 @@ void UsbDriveActivity::onEnter() {
 
   // Show the safety instructions before giving the raw SD card to the USB host.
   requestUpdateAndWait();
+#if CROSSPOINT_SERIAL_AUDIO_TEST
+  stopSerialAudioTest();  // its playback task reads the SD card
+#endif
   if (!Storage.beginUsbDrive()) {
     LOG_ERR("USB", "Unable to start USB Drive");
     preparing = false;
