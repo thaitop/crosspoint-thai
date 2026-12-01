@@ -55,11 +55,22 @@ class SiteTest(unittest.TestCase):
         return json.loads((self.site / f"{device_id}.json").read_text(encoding="utf-8"))
 
     def test_assembled_site_passes(self):
-        self.assertEqual(assemble(self.site, "th-test"), [])
+        self.assertEqual(assemble(self.site, "th-test", "2026-12-01"), [])
         self.assertEqual(check_site(self.site), [])
 
+    def test_th_number_and_date(self):
+        assemble(self.site, "th-4", "2026-12-01")
+        manifest = self.manifest("x4pro")
+        self.assertEqual(manifest["version"], "th4")
+        self.assertEqual(manifest["date"], "2026-12-01")
+        self.assertEqual(check_site(self.site), [])
+
+    def test_date_tag_kept(self):
+        assemble(self.site, "th-2026.11.28", "2026-11-27")
+        self.assertEqual(self.manifest("x4pro")["version"], "th-2026.11.28")
+
     def test_split_manifest_parts(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         manifest = self.manifest("x4pro")
         self.assertEqual(manifest["version"], "th-test")
         self.assertEqual(
@@ -76,13 +87,13 @@ class SiteTest(unittest.TestCase):
         )
 
     def test_picco_app_only(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         self.assertEqual(self.manifest("picco")["builds"][0]["parts"], [{"path": "picco-firmware.bin", "offset": 917504}])
         self.assertFalse((self.site / "picco-boot.bin").exists())
         self.assertFalse((self.site / "picco-app.bin").exists())
 
     def test_x3_and_x4_share_one_build(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         for device_id in ("x3", "x4"):
             build = self.manifest(device_id)["builds"][0]
             self.assertEqual(build["chipFamily"], "ESP32-C3")
@@ -90,21 +101,21 @@ class SiteTest(unittest.TestCase):
         self.assertFalse((self.site / "x3-boot.bin").exists())
 
     def test_no_factory_images_left(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         self.assertEqual(list(self.site.glob("*factory*")), [])
 
     def test_split_rejects_other_nvs_end(self):
         (self.site / "x4pro-firmware.factory.bin").write_bytes(fake_factory(nvs_size=0xC000))
-        problems = assemble(self.site, "th-test")
+        problems = assemble(self.site, "th-test", "2026-12-01")
         self.assertTrue(any("x4pro-firmware.factory.bin" in p for p in problems), problems)
 
     def test_missing_firmware_fails(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         (self.site / "sticky-firmware.bin").unlink()
         self.assertIn("missing sticky-firmware.bin", check_site(self.site))
 
     def test_page_devices_match_list(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         index = self.site / "index.html"
         html = index.read_text(encoding="utf-8")
         self.assertIn('data-device="papermono"', html)
@@ -116,7 +127,7 @@ class SiteTest(unittest.TestCase):
         self.assertTrue(any("nope" in p for p in problems), problems)
 
     def test_page_chip_and_layout_match_list(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         index = self.site / "index.html"
         html = index.read_text(encoding="utf-8")
         html = html.replace('data-flash="x3.json" data-name="X3" data-chip="ESP32-C3"', 'data-flash="x3.json" data-name="X3" data-chip="ESP32-S3"', 1)
@@ -127,23 +138,23 @@ class SiteTest(unittest.TestCase):
         self.assertTrue(any("picco" in p and "app-only" in p for p in problems), problems)
 
     def test_every_brand_has_a_tile(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         index = self.site / "index.html"
         index.write_text(index.read_text(encoding="utf-8").replace('value="eego"', 'value="x"', 1), encoding="utf-8")
         self.assertTrue(any("eego" in p for p in check_site(self.site)))
 
     def test_missing_page_image_fails(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         (self.site / "images" / "seeed.png").unlink()
         self.assertIn("missing images/seeed.png", check_site(self.site))
 
     def test_partitions_module_required(self):
-        assemble(self.site, "th-test")
+        assemble(self.site, "th-test", "2026-12-01")
         (self.site / "partitions.js").unlink()
         self.assertIn("missing partitions.js", check_site(self.site))
 
     def test_dev_version_rejected(self):
-        assemble(self.site, "dev")
+        assemble(self.site, "dev", "2026-12-01")
         self.assertTrue(any("version" in p for p in check_site(self.site)))
 
 

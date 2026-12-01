@@ -1,13 +1,19 @@
 name: Compile Thai Release
 
-# Build every device's firmware for a th-* release, attach it, and redeploy
-# the web flasher when this is the latest stable th-* release.
+# Build every device's firmware for a th-<N> release, attach it, promote the
+# pre-release to the latest release, and redeploy the web flasher.
+# Release steps: bump [crosspoint] thai_release to N on thai-2.0.0 and
+# thai-eink4plus, tag the Plus commit th-<N>-plus, then create release th-<N>
+# as a pre-release. A failed run leaves it a pre-release, which OTA and the
+# flasher ignore.
 # E-Ink4-Plus lives on thai-eink4plus (newer pioarduino platform and core), so
-# its row builds that branch's tip; publish records the commit in the notes.
+# its row builds the th-<N>-plus tag; publish records the commit in the notes.
 
 on:
   release:
-    types: [published]
+    # prereleased is the normal path; released also builds a release that was
+    # created as a full release by mistake.
+    types: [prereleased, released]
   workflow_dispatch:
     inputs:
       tag:
@@ -26,26 +32,53 @@ env:
   TAG: ${{ inputs.tag || github.event.release.tag_name }}
 
 jobs:
-  build:
+  check:
     if: startsWith(inputs.tag || github.event.release.tag_name, 'th-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the th number on both branches
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^th-[0-9]+$ ]]; then
+            echo "::error::Release tag $TAG is not th-<N>"
+            exit 1
+          fi
+          n="${TAG#th-}"
+          for ref in "$TAG" "$TAG-plus"; do
+            if ! git rev-parse -q --verify "refs/tags/$ref" >/dev/null; then
+              echo "::error::Tag $ref is missing"
+              exit 1
+            fi
+            if ! git show "$ref:platformio.ini" | grep -qx "thai_release = $n"; then
+              echo "::error::$ref: platformio.ini thai_release is not $n"
+              exit 1
+            fi
+          done
+
+  build:
+    needs: check
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { id: x4pro, env: x4pro-gh_release, ref: tag, core: 6.1.19 }
-          - { id: eink4plus, env: metalio_eink4_plus, ref: thai-eink4plus, core: 6.2.0 }
-          - { id: x3-x4, env: gh_release, ref: tag, core: 6.1.19 }
-          - { id: x4c, env: x4c-gh_release, ref: tag, core: 6.1.19 }
-          - { id: sticky, env: sticky-gh_release, ref: tag, core: 6.1.19 }
-          - { id: papermono, env: papermono-gh_release, ref: tag, core: 6.1.19 }
-          - { id: metalio_eink4, env: metalio_eink4-gh_release, ref: tag, core: 6.1.19 }
-          - { id: eego_a4, env: eego_a4-gh_release, ref: tag, core: 6.1.19 }
-          - { id: picco, env: picco-gh_release, ref: tag, core: 6.1.19 }
+          - { id: x4pro, env: x4pro-gh_release, ref: tag, core: 6.1.19, ota: x4pro }
+          - { id: eink4plus, env: metalio_eink4_plus, ref: plus, core: 6.2.0, ota: metalio_eink4_plus }
+          - { id: x3-x4, env: gh_release, ref: tag, core: 6.1.19, ota: x3-x4 }
+          - { id: x4c, env: x4c-gh_release, ref: tag, core: 6.1.19, ota: x4c }
+          - { id: sticky, env: sticky-gh_release, ref: tag, core: 6.1.19, ota: sticky }
+          - { id: papermono, env: papermono-gh_release, ref: tag, core: 6.1.19, ota: papermono }
+          - { id: metalio_eink4, env: metalio_eink4-gh_release, ref: tag, core: 6.1.19, ota: metalio_eink4 }
+          - { id: eego_a4, env: eego_a4-gh_release, ref: tag, core: 6.1.19, ota: eego_a4 }
+          - { id: picco, env: picco-gh_release, ref: tag, core: 6.1.19, ota: picco }
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ matrix.ref == 'tag' && env.TAG || matrix.ref }}
+          ref: ${{ matrix.ref == 'plus' && format('{0}-plus', env.TAG) || env.TAG }}
           submodules: recursive
 
       - uses: actions/setup-python@v6
@@ -93,6 +126,8 @@ jobs:
           set -euo pipefail
           mkdir out
           cp "$BUILD/firmware.bin" "out/$ID-firmware.bin"
+          # OTA looks for crosspoint-<tag>-<board>.bin (src/network/OtaUpdater.cpp).
+          cp "$BUILD/firmware.bin" "out/crosspoint-$TAG-${{ matrix.ota }}.bin"
           # Picco installs app-only; its factory image would overwrite the vendor bootloader.
           if [ "$ID" != picco ]; then
             cp "$BUILD/firmware.factory.bin" "out/$ID-firmware.factory.bin"
@@ -129,8 +164,11 @@ jobs:
           for id in x4pro eink4plus x3-x4 x4c sticky papermono metalio_eink4 eego_a4 picco; do
             test -f "dist/$id-firmware.bin"
           done
-          # 9 firmware.bin + 8 factory images (none for Picco)
-          test "$(ls dist/*.bin | wc -l)" -eq 17
+          for ota in x4pro metalio_eink4_plus x3-x4 x4c sticky papermono metalio_eink4 eego_a4 picco; do
+            test -f "dist/crosspoint-$TAG-$ota.bin"
+          done
+          # 9 firmware.bin + 8 factory images (none for Picco) + 9 OTA copies
+          test "$(ls dist/*.bin | wc -l)" -eq 26
 
       - name: Attach firmware
         env:
@@ -143,6 +181,22 @@ jobs:
           raw="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body)"
           body="$(grep -v '^E-Ink4-Plus build: ' <<<"$raw" || true)"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$body"$'\n\n'"$plus"
+
+      - name: Promote to latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" = true ]; then
+            # Only the newest th-* release becomes latest; a rebuilt older one does not.
+            newest="$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts \
+              --json tagName -q '[.[] | select(.tagName | startswith("th-"))][0].tagName')"
+            if [ "$newest" = "$TAG" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
+            else
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest=false
+            fi
+          fi
 
       - name: Decide deploy
         id: deploy

@@ -569,7 +569,15 @@
       fetch("x4pro.json")
         .then((r) => r.json())
         .then((m) => {
-          document.querySelector("[data-release]").textContent = m.version;
+          const date = m.date
+            ? new Date(m.date + "T00:00:00").toLocaleDateString("th-TH", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                calendar: "gregory",
+              })
+            : "";
+          document.querySelector("[data-release]").textContent = date ? `${m.version} · ${date}` : m.version;
         })
         .catch(() => {});
     </script>

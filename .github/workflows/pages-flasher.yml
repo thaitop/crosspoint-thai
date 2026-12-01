@@ -45,8 +45,11 @@ jobs:
           cp web-flasher/index.html web-flasher/style.css web-flasher/flasher.js web-flasher/partitions.js web-flasher/favicon.svg web-flasher/devices.json _site/
           cp -R web-flasher/fonts _site/
           cp docs/images/thai/*.png web-flasher/images/*.png _site/images/
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.bin' -D _site
-          python3 web-flasher/assemble.py _site "$TAG"
+          # Only the flasher images; the release also carries OTA copies (crosspoint-*.bin).
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*-firmware*.bin' -D _site
+          published="$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt)"
+          date="$(TZ=Asia/Bangkok date -d "$published" +%F)"
+          python3 web-flasher/assemble.py _site "$TAG" "$date"
 
       - name: Check site
         run: python3 web-flasher/check_site.py _site

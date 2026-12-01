@@ -128,6 +128,16 @@ KOReader sync, plugin ฯลฯ) ดูรายละเอียดได้�
 ถ้าไม่ได้ build เอง ให้ติดตั้ง[ผ่านหน้าเว็บ](#ผ่านหน้าเว็บ-แนะนำ) ไม่ต้องโหลดไฟล์
 
 ไฟล์เฟิร์มแวร์ที่ build แล้วอยู่ที่หน้า [Releases](https://github.com/thaitop/crosspoint-thai/releases)
+
+### เลขเวอร์ชัน
+
+แต่ละ release มีเลขรุ่นไทย `thN` (tag `th-N`) เช่น th4 บนเครื่องแสดงเป็น
+`<เวอร์ชัน upstream>-thN` เช่น `2.0.0-th4` (Plus: `2.1.0-th4`) ที่หน้าบูต
+หัวหน้า Settings และหน้า About เลข `thN` ตรงกับป้าย "เวอร์ชันล่าสุด" บนหน้าเว็บติดตั้ง
+ถ้าเลขบนเครื่องน้อยกว่าแปลว่ามีรุ่นใหม่กว่า
+(release ก่อนหน้านี้ใช้วันที่เป็นชื่อ: `th-2026.11.26` ถึง `th-2026.11.28` นับเป็น th1–th3)
+เฟิร์มแวร์ที่ build เองจาก branch ก็แสดงเลขเดียวกับ release ล่าสุดที่ตั้งไว้ใน `platformio.ini`
+
 แต่ละ release มีไฟล์ของทุกรุ่น ชื่อไฟล์ขึ้นต้นด้วยรหัสรุ่น:
 
 | รหัส | อุปกรณ์ |
@@ -211,6 +221,15 @@ Safari, Firefox และมือถือยังใช้หน้านี�
    (ถ้าโหลดจาก Releases ให้เปลี่ยนชื่อ `<รหัส>-firmware.bin` เป็น `firmware.bin`)
 2. บนเครื่อง ไปที่ Settings → General → SD Card Firmware Update
 
+### ผ่าน Wi-Fi (OTA)
+
+ตั้งแต่ th4 เครื่องเช็กอัปเดตจาก release ของ fork นี้ ไม่ใช่ของ upstream
+ไปที่ Settings → General → ตรวจหาอัปเดต เครื่องจะเสนอให้อัปเดตเมื่อ release ล่าสุดมีเลข th
+มากกว่าเลขบนเครื่อง
+
+เครื่องที่ยังใช้ release วันที่ (th1–th3) ต้องลง th4 ผ่านหน้าเว็บหรือ SD card ก่อน
+**อย่ากดตรวจหาอัปเดตบน th1–th3** เพราะรุ่นนั้นยังเช็กกับ upstream และอาจได้เฟิร์มแวร์ที่ไม่มีภาษาไทย
+
 ### ผ่าน USB
 
 ต่อเครื่องด้วยสาย USB-C แล้วใช้
@@ -251,6 +270,16 @@ cache layout ของบทหนังสือถูกเพิ่มเว�
 - พจนานุกรมตัดคำสร้างจาก `scripts/generate_thai_dictionary.py`
 - ฟอนต์ UI สร้างจาก `lib/EpdFont/scripts/convert-builtin-fonts.sh`
 - การพัฒนาทั่วไป: [contributing docs](./docs/contributing/README.md)
+
+### ออก release ใหม่ (thN)
+
+1. แก้ `thai_release = N` ใน `[crosspoint]` ของ `platformio.ini` ทั้ง `thai-2.0.0` และ
+   `thai-eink4plus` แล้ว push ทั้งสอง branch
+2. ติด tag `th-N` ที่ commit ของ `thai-2.0.0` และ `th-N-plus` ที่ commit ของ `thai-eink4plus` แล้ว push tag
+3. สร้าง release `th-N` บน GitHub แบบ **pre-release**
+4. workflow `release-thai.yml` เช็กเลขทั้งสอง branch, build ทุกรุ่น, แนบไฟล์
+   (รวมไฟล์ OTA `crosspoint-th-N-<รุ่น>.bin`), เปลี่ยนเป็น release ล่าสุด และ deploy หน้าเว็บติดตั้ง
+   ถ้าล้มเหลว release ยังเป็น pre-release ซึ่ง OTA และหน้าเว็บไม่เห็น
 
 ---
 
