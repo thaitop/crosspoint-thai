@@ -940,6 +940,61 @@ details.sd ol li + li {
 }
 
 /* Device picker */
+.ota-note {
+  margin: 0 0 48px;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 24px;
+  background: var(--primary);
+  color: var(--surface);
+  display: flex;
+  gap: clamp(16px, 3vw, 28px);
+  align-items: flex-start;
+}
+.ota-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--primary);
+}
+.ota-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.ota-tag {
+  display: inline-block;
+  font: 400 0.875rem/1.43 var(--mono);
+  color: var(--yellow);
+}
+.ota-note h3 {
+  margin-top: 4px;
+  font: 600 1.5rem/1.33 var(--text);
+  color: var(--yellow);
+}
+.ota-note p + p {
+  margin-top: 8px;
+}
+.ota-note h3 + p {
+  margin-top: 10px;
+  line-height: 1.6;
+}
+.ota-note .ota-warn {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed rgb(255 255 255 / 0.3);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--green-soft);
+}
+@media (max-width: 640px) {
+  .ota-note {
+    flex-direction: column;
+  }
+}
+
 .picker {
   border: 0;
   padding: 0;
