@@ -185,10 +185,9 @@ void OtaUpdateActivity::runUpdateInstall() {
   requestUpdateAndWait();
   const auto res = updater.installUpdate(
       [](void* ctx) {
-        // immediate=true notifies the render task directly. The default deferred path only
-        // sets a flag consumed at the end of ActivityManager::loop(), which never runs while
-        // installUpdate() blocks this task.
-        static_cast<OtaUpdateActivity*>(ctx)->requestUpdate(true);
+        // Wait for the frame: a flash write during a panel refresh breaks the
+        // refresh on the E-Ink4-Plus and leaves a ghost.
+        static_cast<OtaUpdateActivity*>(ctx)->requestUpdateAndWait();
       },
       this);
 

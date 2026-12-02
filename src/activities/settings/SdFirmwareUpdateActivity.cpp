@@ -157,9 +157,10 @@ void SdFirmwareUpdateActivity::performUpdate() {
     auto* self = static_cast<SdFirmwareUpdateActivity*>(ctx);
     self->writtenBytes = written;
     self->firmwareSize = total;
-    // immediate=true: wake the render task directly. We're in a tight sync
-    // loop so the main loop won't drain the requestedUpdate flag for us.
-    self->requestUpdate(true);
+    // Redraw once per percent and wait for the frame: a flash write during a
+    // panel refresh breaks the refresh on the E-Ink4-Plus and leaves a ghost.
+    const unsigned int pct = total > 0 ? static_cast<unsigned int>((written * 100) / total) : 0;
+    if (pct != self->lastRenderedPercent) self->requestUpdateAndWait();
   };
 
   // Re-validate at flash time (TOCTOU): SD is removable, so don't trust the
