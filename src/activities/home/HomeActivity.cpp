@@ -110,7 +110,9 @@ static bool gridCoverFailed(const std::string& path) {
 
 void HomeActivity::resolveGridCoverPaths() {
   for (auto& book : recentBooks) {
-    if (gridCoverFailed(book.path)) {
+    // Cover grid only: its first draw uses these paths. A theme home may still
+    // have this book's thumb at another height.
+    if (coverGridUi && gridCoverFailed(book.path)) {
       book.coverBmpPath.clear();
       continue;
     }
@@ -147,12 +149,13 @@ static bool thumbWantsGrayCopy(const RecentBook&, const std::string&) { return f
 #endif
 
 void HomeActivity::loadGridCover(RecentBook& book, int height, bool& showingLoading, Rect& popupRect) {
-  if (gridCoverFailed(book.path)) {
+  const bool hadThumb =
+      !book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str());
+  // A failed book is not tried again, but a thumb it already has is shown.
+  if (!hadThumb && gridCoverFailed(book.path)) {
     book.coverBmpPath.clear();
     return;
   }
-  const bool hadThumb =
-      !book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str());
   // cppcheck-suppress knownConditionTrueFalse // constant only in builds without gray copies
   if (hadThumb && !thumbWantsGrayCopy(book, UITheme::getCoverThumbPath(book.coverBmpPath, height))) return;
 

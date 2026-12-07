@@ -200,6 +200,8 @@ class EpubReaderActivity final : public ReaderActivity {
   bool overlayGrayFrame = false;
   // The page on screen went out with a grayscale pass (images or AA text).
   bool pageShownWithGrays = false;
+  // The next page render only redraws the page after an overlay closed.
+  bool overlayCloseRedraw = false;
   void endOverlayGrayFrame();
   void openOverlay(Overlay target);
   void closeOverlayToPage();

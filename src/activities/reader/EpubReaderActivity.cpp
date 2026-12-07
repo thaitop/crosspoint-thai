@@ -24,6 +24,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <utility>
 
 #include "../../util/BookmarkFile.h"
 #include "BookFontSystem.h"
@@ -2229,6 +2230,19 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   const bool pageHasImagesNeedingDecode = pageHasImages && page->hasImagesNeedingDecode();
   const bool manualRefreshPending = forcedRefreshPending;
   forcedRefreshPending = false;
+  // Closing an overlay redraws the same page: keep it FAST and out of the
+  // HALF refresh cycle, like the snapshot restore it replaces. A requested
+  // manual refresh still wins.
+  struct RefreshCycleKeep {
+    int& count;
+    int saved;
+    bool keep;
+    ~RefreshCycleKeep() {
+      if (keep) count = saved;
+    }
+  } refreshCycleKeep{pagesUntilFullRefresh, pagesUntilFullRefresh,
+                     std::exchange(overlayCloseRedraw, false) && !manualRefreshPending};
+  if (refreshCycleKeep.keep) pagesUntilFullRefresh = std::numeric_limits<int>::max();
   const bool cleanImageBasePending = manualRefreshPending || pagesUntilFullRefresh <= 1;
   const bool needsTextGrayscale = SETTINGS.textAntiAliasing;
   const bool needsAnyGrayscale = needsTextGrayscale || pageHasImages;
@@ -2926,6 +2940,9 @@ void EpubReaderActivity::closeOverlayToPage() {
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     return;
   }
+  // A stored snapshot means the glass still shows this page under the overlay.
+  // Xteink-class panels keep their usual refresh cycle.
+  overlayCloseRedraw = overlayPageStored && !xteinkClassPanel();
   discardOverlayPage();
   requestUpdate();  // redraw the clean page
 }
