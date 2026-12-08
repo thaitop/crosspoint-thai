@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 448 750">
+  <!-- Metalio E-Ink4-Plus, front, as thick-outline line art (same geometry as the product
+       photo tracing). The screen (37,35 353x631) is a hole: the page puts a screenshot under it. -->
+  <defs>
+    <mask id="hole">
+      <rect x="-6" y="-6" width="448" height="750" fill="#fff"/>
+      <rect x="37" y="35" width="353" height="631" fill="#000"/>
+    </mask>
+  </defs>
+  <g stroke="#070607" stroke-width="6" stroke-linejoin="round">
+    <rect x="410" y="132" width="22" height="94" rx="7" fill="#F7F6F2"/>
+    <rect x="410" y="258" width="22" height="166" rx="7" fill="#F7F6F2"/>
+    <rect x="410" y="464" width="22" height="48" rx="7" fill="#F7F6F2"/>
+    <rect x="4" y="4" width="416" height="730" rx="34" fill="#F7F6F2" stroke-width="8" mask="url(#hole)"/>
+    <rect x="37" y="35" width="353" height="631" rx="3" fill="none"/>
+    <circle cx="56" cy="700" r="16" fill="#FC5000" stroke-width="5"/>
+    <rect x="226" y="688" width="74" height="24" rx="12" fill="#C7C6C4" stroke-width="5"/>
+    <rect x="316" y="688" width="74" height="24" rx="12" fill="#C7C6C4" stroke-width="5"/>
+  </g>
+</svg>

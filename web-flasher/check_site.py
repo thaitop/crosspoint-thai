@@ -146,6 +146,11 @@ def check_site(site: Path) -> list[str]:
     images = set(IMAGES)
     if index.is_file():
         images.update(re.findall(r'\bsrc="images/([^"]+)"', index.read_text(encoding="utf-8")))
+    style = site / "style.css"
+    images.update(re.findall(r'url\("images/([^"]+)"\)', style.read_text(encoding="utf-8")))
+    for font in re.findall(r'url\("fonts/([^"]+)"\)', style.read_text(encoding="utf-8")):
+        if not (site / "fonts" / font).is_file():
+            problems.append(f"missing fonts/{font}")
     files = set()
     for device in devices:
         problems += check_manifest(site, device)

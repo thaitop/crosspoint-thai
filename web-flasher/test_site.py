@@ -36,6 +36,7 @@ def make_site(tmp: Path) -> Path:
     for name in ("index.html", "style.css", "flasher.js", "partitions.js", "release-info.js", "favicon.svg", "devices.json"):
         shutil.copy(HERE / name, site / name)
     shutil.copytree(HERE / "images", site / "images")
+    shutil.copytree(HERE / "fonts", site / "fonts")
     for png in (HERE.parent / "docs" / "images" / "thai").glob("*.png"):
         shutil.copy(png, site / "images" / png.name)
     for device in load_devices(HERE):

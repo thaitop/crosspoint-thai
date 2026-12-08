@@ -474,6 +474,193 @@ code {
   border: 1px solid var(--primary);
 }
 
+/* Promo: EchoThai sister firmware, drawn in EchoThai's own style
+   (tokens, fonts and art from thaitop/echothai flasher/DESIGN.md). */
+@font-face {
+  font-family: "Kanit";
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/kanit-800-thai.woff2") format("woff2");
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "Kanit";
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/kanit-800-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Anuphan";
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("fonts/anuphan-thai.woff2") format("woff2");
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "Anuphan";
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("fonts/anuphan-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/ibm-plex-mono-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+.promo {
+  --et-orange: #fc5000;
+  --et-orange-pressed: #eb4a00;
+  --et-violet: #524ae9;
+  --et-yellow: #f5f28e;
+  --et-paper: #e2e2df;
+  --et-bone: #f7f6f2;
+  --et-ink: #070607;
+  --et-ink-soft: #4f4e4e;
+  --et-display: "Kanit", "Anuphan", sans-serif;
+  --et-text: "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
+  --et-mono: "IBM Plex Mono", "Anuphan", ui-monospace, monospace;
+  --et-radius: clamp(28px, 2.6vw, 40px);
+  padding-top: clamp(48px, 6vw, 80px);
+}
+.promo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  padding: 16px;
+  border-radius: calc(var(--et-radius) + 16px);
+  background: var(--et-paper);
+  color: var(--et-ink);
+  font: 500 1rem/1.7 var(--et-text);
+}
+.promo-tile {
+  margin: 0;
+  border-radius: var(--et-radius);
+}
+.promo-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  padding: clamp(24px, 2.6vw, 40px);
+  background: var(--et-bone);
+}
+.promo-chip {
+  padding: 4px 12px;
+  border-radius: 800px;
+  background: var(--et-yellow);
+  font: 400 0.875rem/1.4 var(--et-mono);
+}
+.promo-mark {
+  font: 800 1.5rem/1 var(--et-display);
+  color: var(--et-orange);
+}
+.promo-text h2 {
+  font: 800 clamp(2.25rem, 4.4vw, 4rem) / 1.15 var(--et-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--et-ink);
+}
+.promo-text h2 > span {
+  display: inline-block;
+}
+/* Same as the device's reading highlight: bone on orange. */
+.promo-accent {
+  padding: 0 0.12em;
+  margin-right: 0.06em;
+  border-radius: 16px;
+  background: var(--et-orange);
+  color: var(--et-bone);
+}
+.promo-text p:not(.promo-chip, .promo-mark) {
+  color: var(--et-ink-soft);
+  max-width: 34em;
+}
+.promo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 12px 28px;
+  border-radius: 800px;
+  background: var(--et-orange);
+  color: var(--et-bone);
+  font: 600 1.125rem/1.3 var(--et-text);
+  text-decoration: none;
+  transition:
+    background-color 160ms ease-out,
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.promo-btn svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.promo-btn:hover {
+  background: var(--et-orange-pressed);
+}
+.promo-btn:active {
+  transform: scale(0.97);
+}
+.promo-btn:focus-visible {
+  outline: 3px solid var(--et-orange);
+  outline-offset: 3px;
+}
+.promo-art {
+  position: relative;
+  overflow: hidden;
+  min-height: 420px;
+  background:
+    url("images/halftone-ink.svg") right bottom / 120% auto no-repeat,
+    var(--et-violet);
+}
+/* Line-art device body over the real screenshot. */
+.promo-device {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  width: min(62%, 280px);
+  aspect-ratio: 448 / 750;
+  translate: -50% 0;
+  rotate: -4deg;
+}
+.promo-device img {
+  position: absolute;
+  left: 9.6%;
+  top: 5.47%;
+  width: 78.8%;
+  height: 84.13%;
+  object-fit: cover;
+  background: var(--et-bone);
+}
+.promo-device::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("images/device-line.svg") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-btn {
+    transition: none;
+  }
+}
+@media (max-width: 900px) {
+  .promo-grid {
+    grid-template-columns: 1fr;
+  }
+  .promo-art {
+    min-height: 420px;
+  }
+  .promo-device {
+    top: 32px;
+    width: min(56%, 240px);
+  }
+}
+
 /* Install */
 .install {
   padding-block: clamp(64px, 8vw, 120px);
