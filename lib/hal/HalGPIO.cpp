@@ -7,6 +7,8 @@
 #include <XteinkDetect.h>
 #include <esp_sleep.h>
 
+#include <atomic>
+
 #if FREEINK_DEVICE_LILYGO
 #include <BoardT5S3.h>
 #endif
@@ -20,6 +22,40 @@ constexpr char NVS_KEY_DEV_OVERRIDE[] = "dev_ovr";  // 0=auto, 1=x4, 2=x3
 constexpr char NVS_KEY_DEV_CACHED[] = "dev_det";    // 0=unknown, 1=x4, 2=x3
 
 enum class NvsDeviceValue : uint8_t { Unknown = 0, X4 = 1, X3 = 2 };
+
+// Charger/gauge reads are I2C behind the shared bus lock, which episodically
+// stalls for hundreds of ms while the panel refreshes. Polling them from the
+// main loop stalled input routing, so a background task owns them and
+// isUsbConnected() consumes the cached snapshot (the same shape as the SDK's
+// buffered touch sampler).
+constexpr uint32_t USB_POLL_MS = 500;
+std::atomic<bool> usbPollStop{false};
+std::atomic<bool> usbPollRunning{false};
+std::atomic<bool> usbPolledValid{false};
+std::atomic<bool> usbPolledConnected{false};
+
+bool readUsbFromBattery() {
+  static const BatteryMonitor battery;
+  bool known = false;
+  const bool present = battery.isExternalPowerPresent(&known);
+  if (known) return present;
+  return battery.isCharging();
+}
+
+void usbPollTaskEntry(void*) {
+  unsigned long polledAt = 0;
+  while (!usbPollStop.load()) {
+    const unsigned long now = millis();
+    if (static_cast<int32_t>(now - polledAt) >= static_cast<int32_t>(USB_POLL_MS)) {
+      polledAt = now;
+      usbPolledConnected = readUsbFromBattery();
+      usbPolledValid = true;
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+  usbPollRunning = false;
+  vTaskDelete(nullptr);
+}
 
 NvsDeviceValue readNvsDeviceValue(const char* key, NvsDeviceValue defaultValue) {
   Preferences prefs;
@@ -115,6 +151,20 @@ void HalGPIO::begin() {
 #if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
   if (!inputMgr.beginBufferedTouch()) LOG_ERR("GPIO", "Touch sampler unavailable; using main-loop polling");
 #endif
+  // Only boards without a digital USB-detect line read it through the battery;
+  // the X3 also detects through the battery path despite declaring a pin.
+  if (deviceIsX3() || BoardConfig::ACTIVE.usbDetect < 0) {
+    usbPollStop = false;
+    usbPollRunning = true;
+    // One cached I2C read per 500ms. Measured peak 1.1KB on the S31; the
+    // traced worst case (charger-read failure falling back to the gauge,
+    // extra I2C transactions but no added depth) runs ~1.5KB. 2KB holds
+    // ~1.4x that worst case. The X3 shares this driver path unmeasured.
+    if (xTaskCreate(usbPollTaskEntry, "usb_poll", 2048, nullptr, 2, nullptr) != pdPASS) {
+      usbPollRunning = false;
+      LOG_ERR("GPIO", "USB poller unavailable; using main-loop reads");
+    }
+  }
 #if FREEINK_DEVICE_LILYGO
   // T5S3 IO48 key sits behind the PCA9535 expander. Mirrors BoardT5S3::begin(), which also
   // re-inits I2C/SPI and is unsafe to call here. inputMgr.begin() has started Wire.
@@ -128,12 +178,14 @@ void HalGPIO::begin() {
 
 void HalGPIO::update() {
   inputMgr.update();
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
   tapPressEdge = false;
   if (tapPhase == 2) {
     tapPhase = 0;
   } else if (tapPhase == 1 && millis() - tapDownMs >= tapHoldMs) {
     tapPhase = 2;
   }
+#endif
   const uint8_t pageButtons = inputMgr.capacitivePageButtonMask();
   capacitivePagePressed = (pageButtons & ~previousCapacitivePageButtons) != 0;
   previousCapacitivePageButtons = pageButtons;
@@ -147,6 +199,10 @@ bool HalGPIO::wasUsbStateChanged() const { return usbStateChanged; }
 bool HalGPIO::isPressed(uint8_t buttonIndex) const { return inputMgr.isPressed(buttonIndex); }
 
 void HalGPIO::prepareForDeepSleep() {
+  if (usbPollRunning.load()) {
+    usbPollStop = true;
+    while (usbPollRunning.load()) vTaskDelay(pdMS_TO_TICKS(1));
+  }
   if (!inputMgr.prepareForDeepSleep()) LOG_ERR("GPIO", "Failed to put touch controller to sleep");
 }
 
@@ -195,41 +251,54 @@ bool HalGPIO::isToggleSwitchOn() const { return inputMgr.isToggleSwitchOn(); }
 bool HalGPIO::wasHomeKeyLongPressed() const { return inputMgr.wasHomeKeyLongPressed(); }
 
 bool HalGPIO::wasTouchTap(float& nx, float& ny) const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
   if (tapPhase == 2) {
     nx = tapNx;
     ny = tapNy;
     return true;
   }
+#endif
   return inputMgr.wasTouchTap(nx, ny);
 }
 
 bool HalGPIO::wasTouchDown(float& nx, float& ny) const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
   if (tapPressEdge) {
     nx = tapNx;
     ny = tapNy;
     return true;
   }
+#endif
   return inputMgr.wasTouchPressedAt(nx, ny);
 }
 
-bool HalGPIO::wasTouchReleased() const { return tapPhase == 2 || inputMgr.wasTouchReleased(); }
+bool HalGPIO::wasTouchReleased() const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
+  if (tapPhase != 0) return tapPhase == 2;
+#endif
+  return inputMgr.wasTouchReleased();
+}
 
 bool HalGPIO::isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
   if (tapPhase == 1) {
     nx = tapNx;
     ny = tapNy;
     heldMs = millis() - tapDownMs;
     return true;
   }
+#endif
   return inputMgr.isTouchTapCandidate(nx, ny, heldMs);
 }
 
 bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
   if (tapPhase == 1) {
     nx = tapNx;
     ny = tapNy;
     return true;
   }
+#endif
   return inputMgr.isTouchHeldAt(nx, ny);
 }
 
@@ -237,7 +306,12 @@ bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const { return inputMgr.wa
 
 void HalGPIO::suppressTouchContact() { inputMgr.suppressTouchContact(); }
 
-unsigned long HalGPIO::lastTouchHeldMs() const { return inputMgr.lastTouchHeldMs(); }
+unsigned long HalGPIO::lastTouchHeldMs() const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
+  if (tapPhase == 2) return tapHoldMs;
+#endif
+  return inputMgr.lastTouchHeldMs();
+}
 
 bool HalGPIO::wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const {
   return inputMgr.wasSwipe(nxStart, nyStart, nxEnd, nyEnd);
@@ -250,7 +324,12 @@ bool HalGPIO::wasPinch(float& scale) const {
   return inputMgr.wasMultiTouchPinch(scale, nx, ny, durationMs);
 }
 
-bool HalGPIO::wasTouchActivity() const { return tapPhase != 0 || inputMgr.wasTouchActivity(); }
+bool HalGPIO::wasTouchActivity() const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
+  if (tapPhase != 0) return true;
+#endif
+  return inputMgr.wasTouchActivity();
+}
 
 void HalGPIO::setSharedConfirmPowerShortPressEmitsPower(const bool enabled) {
   InputManager::setSharedConfirmPowerShortPressEmitsPower(enabled);
@@ -293,6 +372,7 @@ bool HalGPIO::isUsbConnected() const {
   if (!deviceIsX3() && BoardConfig::ACTIVE.usbDetect >= 0) {
     return digitalRead(BoardConfig::ACTIVE.usbDetect) == (BoardConfig::ACTIVE.usbDetectActiveHigh ? HIGH : LOW);
   }
+  if (usbPolledValid.load()) return usbPolledConnected.load();
   // X3 uses GPIO20 for I2C, not USB detection. Boards without a digital
   // USB-detect line (e.g. Sticky, whose PWR_IN_VOLT is an analog
   // divider): infer external power from charging state instead. BatteryMonitor
@@ -301,11 +381,7 @@ bool HalGPIO::isUsbConnected() const {
   // A charger IC that reports its input rail (BQ25896, SGM41562, M5 PMIC)
   // answers directly; otherwise infer from charging state, where charge
   // termination at 100% reads as "not connected".
-  static const BatteryMonitor battery;
-  bool known = false;
-  const bool present = battery.isExternalPowerPresent(&known);
-  if (known) return present;
-  return battery.isCharging();
+  return readUsbFromBattery();
 }
 
 bool HalGPIO::coldBootImpliesPowerButton() const {

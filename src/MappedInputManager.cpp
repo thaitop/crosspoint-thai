@@ -19,6 +19,8 @@ constexpr unsigned long SHORTCUT_BUTTON_LONG_PRESS_MS = 500;
 
 namespace fui = freeink::ui;
 
+const unsigned long MappedInputManager::TOUCH_DOWN_SELECT_DELAY_MS = CROSSPOINT_GRAY_UI ? 240 : 90;
+
 void MappedInputManager::discardBufferedTouch() const {
 #if FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
   gpio.discardBufferedTouch();
@@ -462,6 +464,9 @@ bool MappedInputManager::wasMenuGesture() const { return wasTopEdgeDownSwipe(); 
 bool MappedInputManager::wasReaderMenuSwipeUp() const { return gpio.hasHomeKey() && wasBottomEdgeUpSwipe(); }
 
 bool MappedInputManager::wasHomeGesture() const {
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
+  if (remoteInput.button == RemoteButton::Home) return true;
+#endif
   return gpio.hasHomeKey() ? homeAction == HomeButtonAction::Home : wasBottomEdgeUpSwipe();
 }
 

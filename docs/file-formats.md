@@ -90,13 +90,26 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 81 (this fork)
+
+Binary layout unchanged from Version 77. Rebuilds every earlier section,
+including this fork's Thai version 78 and upstream versions 78 to 80. Space-free
+Thai text breaks between dictionary words instead of only at spaces, which
+changes cached line breaks and word positions for Thai text. Book metadata and
+saved progress are kept. On each upstream merge this fork sets the version
+above both its own and upstream's, so no cache from either side is reused.
+
+### Version 79
+
+Binary layout unchanged from Version 77. Invalidates cached line breaks where closing punctuation followed an explicit hyphen or em dash so those sections re-paginate with the punctuation kept attached.
+
 ### Version 78
 
-Version 78 keeps the version 77 layout below and rebuilds completed and partial
-sections, including both earlier version 77 files (this fork's Thai line breaks
-without `publisherFonts`, and upstream's layout below). Space-free Thai text breaks between dictionary words instead of only
-at spaces, which changes cached line breaks and word positions for Thai text.
-Book metadata and saved progress are kept.
+Words are stored after CSS `text-transform` is applied (uppercase, lowercase or
+capitalize), so a cached page holds the transformed text.
+
+CSS cache version 21 appends a `textTransform` byte to each style, after
+`preserveWhitespace`: 0 none, 1 uppercase, 2 lowercase, 3 capitalize, 4 not declared.
 
 ### Version 77
 
