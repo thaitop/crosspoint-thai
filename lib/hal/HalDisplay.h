@@ -114,6 +114,9 @@ class HalDisplay {
   void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);
   // Block until a pending deferred refresh completes (no-op when none is).
   void waitRefreshComplete();
+  // Finish the refresh and drop the panel power now instead of after the
+  // driver's hold window. No-op on panels without that policy.
+  void powerOffBetweenFrames() { einkDisplay.powerOffBetweenFrames(); }
   // True when displayBufferAsync() genuinely overlaps (panel driver defers);
   // false where it falls back to a blocking refresh.
   bool supportsAsyncRefresh() const;

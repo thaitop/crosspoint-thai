@@ -266,4 +266,8 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
   }
 
   renderer.displayBuffer();
+  // Update screens redraw back to back for a minute or more. Panels that hold
+  // their rails between frames (EPDiy, Picco) drop them now; on the
+  // E-Ink4-Plus a held run leaves a ghost.
+  display.powerOffBetweenFrames();
 }
