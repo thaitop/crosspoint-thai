@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <MemoryManager.h>
+#include <ThaiWordBreak.h>
 #include <Utf8.h>
 #include <XmlParserUtils.h>
 #include <expat.h>
@@ -691,6 +692,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
   if (!currentTextBlock) {
     partWordBufferIndex = 0;
     nextWordContinues = false;
+    nextWordNoSpaceBefore = false;
     return;
   }
 
@@ -748,7 +750,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
           ? currentTextBlock->sizeSlotFor(std::clamp(inlineScale, 0.5f, 3.0f))
           : 0;
   currentTextBlock->addWord(partWordBuffer, fontStyle, false, nextWordContinues, partWordVisibleOffset, linkId,
-                            sizeSlot, effectivePreserveWhitespace);
+                            sizeSlot, effectivePreserveWhitespace || nextWordNoSpaceBefore);
   if (insideTableCell && !tableRowStacked) {
     tableRowTextBytes += wordBytes;
     size_t rowWords = currentTextBlock->size();
@@ -759,6 +761,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
   }
   partWordBufferIndex = 0;
   nextWordContinues = false;
+  nextWordNoSpaceBefore = false;
   listItemBulletOnly = false;
 }
 
@@ -776,6 +779,7 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, const bool paragraphEnd) {
   if (stopRequested) return;
   nextWordContinues = false;  // New block = new paragraph, no continuation
+  nextWordNoSpaceBefore = false;
   if (currentTextBlock) {
     // already have a text block running and it is empty - just reuse it
     if (currentTextBlock->isEmpty()) {
@@ -2448,7 +2452,37 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
       }
       // Whitespace is a real word boundary — reset continuation state
       self->nextWordContinues = false;
+      self->nextWordNoSpaceBefore = false;
       // Skip the whitespace char
+      continue;
+    }
+
+    // Zero-width space (U+200B = 0xE2 0x80 0x8B): break word buffer here so the
+    // line wrapper can break without drawing a visible space.
+    if (static_cast<uint8_t>(s[i]) == 0xE2 && i + 2 < len && static_cast<uint8_t>(s[i + 1]) == 0x80 &&
+        static_cast<uint8_t>(s[i + 2]) == 0x8B) {
+      if (self->partWordBufferIndex > 0) {
+        self->flushPartWordBuffer();
+      }
+      self->nextWordContinues = false;
+      self->nextWordNoSpaceBefore = true;
+      i += 2;
+      continue;
+    }
+
+    // Unicode word-separating spaces: U+2002 (EN SPACE), U+2003 (EM SPACE),
+    // U+2009 (THIN SPACE), U+200A (HAIR SPACE), and U+3000 (IDEOGRAPHIC SPACE).
+    if ((static_cast<uint8_t>(s[i]) == 0xE2 && i + 2 < len && static_cast<uint8_t>(s[i + 1]) == 0x80 &&
+         (static_cast<uint8_t>(s[i + 2]) == 0x82 || static_cast<uint8_t>(s[i + 2]) == 0x83 ||
+          static_cast<uint8_t>(s[i + 2]) == 0x89 || static_cast<uint8_t>(s[i + 2]) == 0x8A)) ||
+        (static_cast<uint8_t>(s[i]) == 0xE3 && i + 2 < len && static_cast<uint8_t>(s[i + 1]) == 0x80 &&
+         static_cast<uint8_t>(s[i + 2]) == 0x80)) {
+      if (self->partWordBufferIndex > 0) {
+        self->flushPartWordBuffer();
+      }
+      self->nextWordContinues = false;
+      self->nextWordNoSpaceBefore = false;
+      i += 2;
       continue;
     }
 
@@ -2529,10 +2563,24 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
     // decoder can't interpret.
     if (self->partWordBufferIndex >= MAX_WORD_SIZE) {
       int safeLen = utf8SafeTruncateBuffer(self->partWordBuffer, self->partWordBufferIndex);
+      bool isWordBreak = false;
+      if (safeLen > 0) {
+        const std::string bufStr(self->partWordBuffer, safeLen);
+        const auto breaks = ThaiWordBreak::breakByteOffsets(bufStr);
+        if (!breaks.empty() && breaks.back() > 0) {
+          safeLen = static_cast<int>(breaks.back());
+          isWordBreak = true;
+        } else {
+          const size_t cluster = ThaiWordBreak::clusterStart(bufStr, static_cast<size_t>(safeLen));
+          if (cluster > 0 && static_cast<int>(cluster) < safeLen) {
+            safeLen = static_cast<int>(cluster);
+          }
+        }
+      }
 
       if (safeLen < self->partWordBufferIndex && safeLen > 0) {
-        // Incomplete UTF-8 sequence at the end — save it before flushing
-        int overflow = self->partWordBufferIndex - safeLen;
+        // Save trailing bytes (incomplete UTF-8, partial cluster, or next Thai word) before flushing.
+        const int overflow = self->partWordBufferIndex - safeLen;
         uint32_t overflowVisibleOffset = self->partWordVisibleOffset;
         const unsigned char* offsetPtr = reinterpret_cast<const unsigned char*>(self->partWordBuffer);
         const unsigned char* const safeEnd = offsetPtr + safeLen;
@@ -2540,21 +2588,23 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
           utf8NextCodepoint(&offsetPtr);
           overflowVisibleOffset++;
         }
-        char saved[4];
-        for (int j = 0; j < overflow; j++) {
-          saved[j] = self->partWordBuffer[safeLen + j];
-        }
+        std::string saved(self->partWordBuffer + safeLen, overflow);
         self->partWordBufferIndex = safeLen;
         self->flushPartWordBuffer();
-        self->nextWordContinues = true;
-        for (int j = 0; j < overflow; j++) {
-          self->partWordBuffer[j] = saved[j];
+        if (isWordBreak) {
+          self->nextWordContinues = false;
+          self->nextWordNoSpaceBefore = true;
+        } else {
+          self->nextWordContinues = true;
+          self->nextWordNoSpaceBefore = false;
         }
+        std::memcpy(self->partWordBuffer, saved.data(), overflow);
         self->partWordBufferIndex = overflow;
         self->partWordVisibleOffset = overflowVisibleOffset;
       } else {
         self->flushPartWordBuffer();
         self->nextWordContinues = true;
+        self->nextWordNoSpaceBefore = false;
       }
     }
 
