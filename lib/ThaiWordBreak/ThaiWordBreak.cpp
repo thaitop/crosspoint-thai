@@ -99,6 +99,7 @@ void segmentRun(const Letter* letters, const size_t n, std::vector<size_t>& out)
     for (size_t len = 1; len <= maxLen; ++len) {
       const Match match = lookup(tis.data() + i, len);
       if (match == Match::None) break;
+      if (len == 1) continue;  // Do not treat single bare consonants as dictionary words.
       const size_t j = i + len;
       // `<=`: a later start means a longer earlier word at equal cost.
       if (match == Match::Word && boundary[j] && cost[i] + 1 <= cost[j]) {
@@ -109,7 +110,8 @@ void segmentRun(const Letter* letters, const size_t n, std::vector<size_t>& out)
     }
     size_t j = i + 1;
     while (j < n && !boundary[j]) ++j;
-    if (cost[i] + UNKNOWN < cost[j]) {
+    // `<=`: at equal cost, prefer a later start (a longer earlier word).
+    if (cost[i] + UNKNOWN <= cost[j]) {
       cost[j] = cost[i] + UNKNOWN;
       prev[j] = static_cast<uint16_t>(i);
       known[j] = false;

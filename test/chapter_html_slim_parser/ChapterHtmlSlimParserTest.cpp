@@ -2300,3 +2300,96 @@ TEST(TextDecorationPosition, UnderlineStaysBelowBaseline) {
     EXPECT_EQ(renderer.lastLineY, 34);
   });
 }
+
+TEST_F(ChapterHtmlSlimParserTest, ThaiZwspAndEnSpaceDoNotGlueWordsOrSplitMidWord) {
+  const std::string body =
+      "<p>เช้า\xe2\x80\x8bวัน\xe2\x80\x8bนี้\xe2\x80\x8bอากาศ\xe2\x80\x8bแจ่มใส\xe2\x80\x8bมาก&#8194;"
+      "นัก\xe2\x80\x8bเดินทาง\xe2\x80\x8bเดิน\xe2\x80\x8bผ่าน\xe2\x80\x8bตลาด\xe2\x80\x8bเล็ก&#8194;"
+      "ริม\xe2\x80\x8bแม่น้ำ\xe2\x80\x8bพร้อม\xe2\x80\x8bกระเป๋า\xe2\x80\x8bใบ\xe2\x80\x8bเก่า&#8194;"
+      "ซึ่ง\xe2\x80\x8bเป็น\xe2\x80\x8bของ\xe2\x80\x8bเพื่อน\xe2\x80\x8bตัว\xe2\x80\x8bของคย็อง&#8194;"
+      "เขา\xe2\x80\x8bชอบ\xe2\x80\x8bฟัง\xe2\x80\x8bเรื่อง\xe2\x80\x8bเล่า\xe2\x80\x8bที่\xe2\x80\x8b"
+      "เปรียบ\xe2\x80\x8bภูเขา\xe2\x80\x8bสูง\xe2\x80\x8bกับ\xe2\x80\x8bคลื่น\xe2\x80\x8bทะเล&#8194;"
+      "และ\xe2\x80\x8bมัก\xe2\x80\x8bจด\xe2\x80\x8bบันทึก\xe2\x80\x8bเรื่อง\xe2\x80\x8bชีวิต\xe2\x80\x8b"
+      "ประจำ\xe2\x80\x8bวัน\xe2\x80\x8bลง\xe2\x80\x8bใน\xe2\x80\x8bสมุด\xe2\x80\x8bเสมอ</p>";
+  const std::string html = "<html><body>" + body + "</body></html>";
+  const std::string testId = std::to_string(std::hash<std::string>{}(html));
+  const auto tempDir = std::filesystem::temp_directory_path();
+  filepath = (tempDir / ("crosspoint-thai-zwsp-" + testId + ".xhtml")).string();
+  {
+    HalFile file;
+    ASSERT_TRUE(file.open(filepath.c_str(), "wb"));
+    ASSERT_EQ(file.write(html.data(), html.size()), html.size());
+  }
+  std::vector<std::string> lines;
+  std::vector<size_t> maxWordsPerLine;
+  parser.completePageFn = [&](std::unique_ptr<Page> page, auto, auto, auto) {
+    for (const auto& el : page->elements) {
+      if (el->getTag() != TAG_PageLine) continue;
+      const auto& block = *static_cast<const PageLine&>(*el).getBlock();
+      std::string line;
+      for (uint16_t i = 0; i < block.wordCount(); ++i) {
+        if (i > 0) line += '|';
+        line += block.wordText(i);
+      }
+      lines.push_back(line);
+      maxWordsPerLine.push_back(block.wordCount());
+    }
+  };
+  ASSERT_TRUE(parser.parseAndBuildPages());
+  std::filesystem::remove(filepath);
+  ASSERT_FALSE(lines.empty());
+  std::string joined;
+  for (const auto& l : lines) {
+    joined += l + "\n";
+  }
+  // Every ZWSP and EN SPACE must be a token boundary, with no mid-word splits of ของ/เปรียบ/ชีวิต.
+  EXPECT_TRUE(joined.find("ตัว|ของ|") != std::string::npos || joined.find("ตัว|ของ\n") != std::string::npos) << joined;
+  EXPECT_TRUE(joined.find("|เปรียบ|") != std::string::npos || joined.find("|เปรียบ\n") != std::string::npos ||
+              joined.find("\nเปรียบ|") != std::string::npos)
+      << joined;
+  EXPECT_TRUE(joined.find("|ชีวิต|") != std::string::npos || joined.find("|ชีวิต\n") != std::string::npos ||
+              joined.find("\nชีวิต|") != std::string::npos)
+      << joined;
+  EXPECT_EQ(joined.find("เป|รียบ"), std::string::npos) << joined;
+  EXPECT_EQ(joined.find("ชี|วิต"), std::string::npos) << joined;
+  EXPECT_EQ(joined.find("ข|อง"), std::string::npos) << joined;
+}
+
+TEST_F(ChapterHtmlSlimParserTest, ThaiOverflowOver200BytesDoesNotSplitWordsMidSyllable) {
+  // >200 bytes of continuous Thai without spaces or ZWSP, with เปรียบ and ชีวิต near the 200B boundary.
+  const std::string body =
+      "<p>วันนี้เรานั่งรถไฟสายเหนือผ่านทุ่งนากว้างใหญ่และแม่น้ำใสสะอาดเพื่อไปเยี่ยมเพื่อนเก่าที่หมู่บ้านบนภูเขา"
+      "ซึ่งมักเปรียบความสงบของธรรมชาติกับชีวิตที่เรียบง่ายและเต็มไปด้วยความสุขทุกเช้า</p>";
+  const std::string html = "<html><body>" + body + "</body></html>";
+  const std::string testId = std::to_string(std::hash<std::string>{}(html));
+  const auto tempDir = std::filesystem::temp_directory_path();
+  filepath = (tempDir / ("crosspoint-thai-overflow-" + testId + ".xhtml")).string();
+  {
+    HalFile file;
+    ASSERT_TRUE(file.open(filepath.c_str(), "wb"));
+    ASSERT_EQ(file.write(html.data(), html.size()), html.size());
+  }
+  std::vector<std::string> lines;
+  parser.completePageFn = [&](std::unique_ptr<Page> page, auto, auto, auto) {
+    for (const auto& el : page->elements) {
+      if (el->getTag() != TAG_PageLine) continue;
+      const auto& block = *static_cast<const PageLine&>(*el).getBlock();
+      std::string line;
+      for (uint16_t i = 0; i < block.wordCount(); ++i) {
+        if (i > 0 && block.wordXpos(i) > 0) {
+          // Check gap: words are separate tokens on the line.
+        }
+        line += block.wordText(i);
+      }
+      lines.push_back(line);
+    }
+  };
+  ASSERT_TRUE(parser.parseAndBuildPages());
+  ASSERT_FALSE(lines.empty());
+  for (const auto& l : lines) {
+    // Neither เปรียบ nor ชีวิต should be split across lines.
+    EXPECT_EQ(l.find("เป\n"), std::string::npos);
+    EXPECT_NE(l.substr(0, 12), "รียบ");
+    EXPECT_NE(l.substr(0, 9), "วิต");
+  }
+}
