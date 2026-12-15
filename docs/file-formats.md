@@ -90,6 +90,14 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 83 (this fork)
+
+Binary layout unchanged from Version 77. Rebuilds every earlier section. A word's
+source range now ends where the next word starts when no gap is drawn between them,
+so hidden text such as U+200B ZERO WIDTH SPACE belongs to the word before it.
+Clippings then add a space only where the page shows one. Book metadata and saved
+progress are kept.
+
 ### Version 82 (this fork)
 
 Binary layout unchanged from Version 77. Rebuilds every earlier section. U+200B

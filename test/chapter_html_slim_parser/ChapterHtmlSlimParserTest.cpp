@@ -2788,6 +2788,11 @@ TEST_F(ChapterHtmlSlimParserTest, TextBetweenBlocksStaysInItsOwnParagraph) {
   EXPECT_EQ(parseToParagraphText("<p>one</p>two<div>three</div>"), "one\ntwo\nthree");
 }
 
+TEST_F(ChapterHtmlSlimParserTest, ZeroWidthSpaceLeavesNoSourceGap) {
+  // Clippings add a space only where the page shows a gap.
+  EXPECT_EQ(parseToParagraphText("<p>เช้า\u200bวัน วัน</p>"), "เช้าวัน วัน");
+}
+
 INSTANTIATE_TEST_SUITE_P(ClippingBoundaries, ClippingParagraphTest,
                          ::testing::Values("<p>one</p><p>two</p>", "<p>one</p>\n  <p>two</p>",
                                            "<div>one</div><div>two</div>", "<div>one</div>\n  <div>two</div>",
