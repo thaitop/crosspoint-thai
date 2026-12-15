@@ -109,7 +109,8 @@ void segmentRun(const Letter* letters, const size_t n, std::vector<size_t>& out)
     }
     size_t j = i + 1;
     while (j < n && !boundary[j]) ++j;
-    if (cost[i] + UNKNOWN < cost[j]) {
+    // `<=` as above, so ของคย็อง keeps ของ whole instead of splitting ข|อง.
+    if (cost[i] + UNKNOWN <= cost[j]) {
       cost[j] = cost[i] + UNKNOWN;
       prev[j] = static_cast<uint16_t>(i);
       known[j] = false;

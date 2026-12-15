@@ -44,7 +44,8 @@ class ChapterHtmlSlimParser {
   // leave one char at end for null pointer
   char partWordBuffer[MAX_WORD_SIZE + 1] = {};
   int partWordBufferIndex = 0;
-  bool nextWordContinues = false;  // true when next flushed word attaches to previous (inline element boundary)
+  bool nextWordContinues = false;      // true when next flushed word attaches to previous (inline element boundary)
+  bool nextWordNoSpaceBefore = false;  // true when the next word may break from the previous one with no gap
   std::unique_ptr<ParsedText> currentTextBlock = nullptr;
   // Ruby text state
   bool inRuby = false;
