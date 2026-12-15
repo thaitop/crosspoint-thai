@@ -79,7 +79,9 @@ def get_base_version(project_dir):
 def inject_version(env):
     # Only applies to development environments; release envs set the
     # version via build_flags in platformio.ini and are unaffected.
-    if env['PIOENV'] not in ('default', 'sticky'):
+    # Thai fork: the other board envs show the Thai release (-th<N>, set in
+    # platformio.ini), so a USB or SD test flash reports its real number.
+    if env['PIOENV'] not in ('default', 'sticky', 'ws397', 'onepage'):
         return
 
     project_dir = env['PROJECT_DIR']

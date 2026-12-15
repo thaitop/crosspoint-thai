@@ -101,7 +101,7 @@ KOReader sync, plugin ฯลฯ) ดูรายละเอียดได้�
 
 ### เฉพาะ Metalio E-Ink4-Plus (branch `thai-eink4plus`)
 
-- ไอคอนและฟอนต์ UI ความละเอียดสูง (ขนาด 12/15/18 pt) ตาม upstream 2.1 RC
+- ไอคอนและฟอนต์ UI ความละเอียดสูง (ขนาด 12/15/18 pt) ตาม upstream
 - ฟอนต์ UI ปกติใช้น้ำหนัก Medium ให้ตัวหนังสือในเมนูเข้มขึ้นบนจอเฉดเทา
 - จอกระพริบครั้งเดียวต่อการเปลี่ยนหน้าจอ และไม่กระพริบตอนออกจากหนังสือกลับหน้า Home
 - เมนูมีเฉพาะภาษาอังกฤษและภาษาไทย เพื่อให้ firmware พอดีกับพื้นที่ flash
@@ -113,10 +113,10 @@ KOReader sync, plugin ฯลฯ) ดูรายละเอียดได้�
 
 | Branch | ฐานจาก upstream | อุปกรณ์ | ทดสอบบนเครื่องจริง |
 | --- | --- | --- | --- |
-| `thai-2.0.0` | tag `2.0.0` | ทุกบอร์ดที่ upstream 2.0.0 รองรับ | Xteink X4 Pro |
-| `thai-eink4plus` | `feat-metalio-eink4plus` (2.1 RC) | Metalio E-Ink4-Plus เท่านั้น | Metalio E-Ink4-Plus |
+| `thai-2.1.0` | tag `2.1.0` | ทุกบอร์ดที่ upstream 2.1.0 รองรับ | Xteink X4 Pro |
+| `thai-eink4plus` | `feat-metalio-eink4plus` (Beta 7) | Metalio E-Ink4-Plus เท่านั้น | Metalio E-Ink4-Plus |
 
-บอร์ดอื่นใน `thai-2.0.0` build ผ่าน แต่ยังไม่ได้ทดสอบบนเครื่องจริง
+บอร์ดอื่นใน `thai-2.1.0` build ผ่าน แต่ยังไม่ได้ทดสอบบนเครื่องจริง
 
 งานไทยเก็บเป็น commit แยกตามหัวข้อบน tag ของ upstream
 เมื่อ upstream ออกเวอร์ชันใหม่ จะ rebase commit ชุดนี้ไปบน tag ใหม่
@@ -132,7 +132,7 @@ KOReader sync, plugin ฯลฯ) ดูรายละเอียดได้�
 ### เลขเวอร์ชัน
 
 แต่ละ release มีเลขรุ่นไทย `thN` (tag `th-N`) เช่น th4 บนเครื่องแสดงเป็น
-`<เวอร์ชัน upstream>-thN` เช่น `2.0.0-th4` (Plus: `2.1.0-th4`) ที่หน้าบูต
+`<เวอร์ชัน upstream>-thN` เช่น `2.1.0-th8` ที่หน้าบูต
 หัวหน้า Settings และหน้า About เลข `thN` ตรงกับป้าย "เวอร์ชันล่าสุด" บนหน้าเว็บติดตั้ง
 ถ้าเลขบนเครื่องน้อยกว่าแปลว่ามีรุ่นใหม่กว่า
 (release ก่อนหน้านี้ใช้วันที่เป็นชื่อ: `th-2026.11.26` ถึง `th-2026.11.28` นับเป็น th1–th3)
@@ -171,14 +171,14 @@ Picco ต้องไม่ flash ที่ offset 0x0 เพราะจะเ�
 ```bash
 git clone --recursive https://github.com/thaitop/crosspoint-thai
 cd crosspoint-thai
-git checkout thai-2.0.0        # หรือ thai-eink4plus
+git checkout thai-2.1.0        # หรือ thai-eink4plus
 git submodule update --init --recursive
 ```
 
 ติดตั้ง [pioarduino PlatformIO Core](https://github.com/pioarduino/platformio-core)
 ตาม [getting started](./docs/contributing/getting-started.md)
 
-- `thai-2.0.0` ใช้ pioarduino **6.1.19** (6.2.0 ทำให้ env `default`, `slim`, `sticky` build ไม่ผ่าน)
+- `thai-2.1.0` ใช้ pioarduino **6.1.19** (6.2.0 ทำให้ env `default`, `slim`, `sticky` build ไม่ผ่าน)
 - `thai-eink4plus` ใช้ pioarduino **6.2.0** ถ้าต้องใช้ทั้งสอง branch
   ให้แยก core dir ด้วย `PLATFORMIO_CORE_DIR`
 
@@ -273,9 +273,9 @@ cache layout ของบทหนังสือถูกเพิ่มเว�
 
 ### ออก release ใหม่ (thN)
 
-1. แก้ `thai_release = N` ใน `[crosspoint]` ของ `platformio.ini` ทั้ง `thai-2.0.0` และ
+1. แก้ `thai_release = N` ใน `[crosspoint]` ของ `platformio.ini` ทั้ง `thai-2.1.0` และ
    `thai-eink4plus` แล้ว push ทั้งสอง branch
-2. ติด tag `th-N` ที่ commit ของ `thai-2.0.0` และ `th-N-plus` ที่ commit ของ `thai-eink4plus` แล้ว push tag
+2. ติด tag `th-N` ที่ commit ของ `thai-2.1.0` และ `th-N-plus` ที่ commit ของ `thai-eink4plus` แล้ว push tag
 3. สร้าง release `th-N` บน GitHub แบบ **pre-release** ในคำอธิบายมีบรรทัด `มีอะไรใหม่:` ตามด้วยรายการ `- `
    (ข้อย่อยเว้นสองช่อง) หน้าเว็บติดตั้งจะแสดงรายการนี้ทุกรุ่น ข้อที่เป็นของรุ่นเดียวให้กำกับ เช่น `(E-Ink4-Plus)`
    ถ้าแก้คำอธิบายภายหลัง ต้องรัน workflow `pages-flasher.yml` ใหม่ หน้าเว็บจึงจะเปลี่ยน
