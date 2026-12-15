@@ -90,6 +90,16 @@ if (parsedSize != fileSize) {
 
 ## `section.bin`
 
+### Version 82 (this fork)
+
+Binary layout unchanged from Version 77. Rebuilds every earlier section. U+200B
+ZERO WIDTH SPACE becomes a possible line break with no gap, and U+2000 to U+2005
+(spaces at least a quarter em wide) separate words like a space. A run of more than 200 bytes without
+spaces is cut between Thai words or at a cluster boundary, not mid-cluster, and Thai
+segmentation prefers the longer earlier word when an unknown word follows. Cached line
+breaks and word positions change for affected text. Book metadata and saved progress
+are kept.
+
 ### Version 81 (this fork)
 
 Binary layout unchanged from Version 77. Rebuilds every earlier section,

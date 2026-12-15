@@ -7,6 +7,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <MemoryManager.h>
+#include <ThaiWordBreak.h>
 #include <Utf8.h>
 #include <XmlParserUtils.h>
 #include <expat.h>
@@ -62,6 +63,21 @@ constexpr const char* UNDERLINE_TAGS[] = {"u", "ins"};
 constexpr const char* LINETHROUGH_TAGS[] = {"del", "s", "strike"};
 constexpr const char* IMAGE_TAGS[] = {"img", "image"};
 bool isWhitespace(const char c) { return c == ' ' || c == '\r' || c == '\n' || c == '\t'; }
+
+// U+200B ZERO WIDTH SPACE: a line-break opportunity that draws nothing.
+bool isZeroWidthSpaceAt(const XML_Char* s, const int i, const int len) {
+  return i + 2 < len && static_cast<uint8_t>(s[i]) == 0xE2 && static_cast<uint8_t>(s[i + 1]) == 0x80 &&
+         static_cast<uint8_t>(s[i + 2]) == 0x8B;
+}
+
+// U+2000..U+2005, spaces at least a quarter em wide, separate words. Narrower spaces
+// (six-per-em, thin, hair) stay inside the word: they space French punctuation and
+// digit groups, where a line break or a full word space would be wrong.
+bool isWordSeparatingUnicodeSpaceAt(const XML_Char* s, const int i, const int len) {
+  if (i + 2 >= len || static_cast<uint8_t>(s[i]) != 0xE2 || static_cast<uint8_t>(s[i + 1]) != 0x80) return false;
+  const auto last = static_cast<uint8_t>(s[i + 2]);
+  return last >= 0x80 && last <= 0x85;
+}
 
 std::string trimAndNormalize(const std::string& str) {
   if (str.empty()) return "";
@@ -886,6 +902,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
   if (!currentTextBlock) {
     partWordBufferIndex = 0;
     nextWordContinues = false;
+    nextWordNoSpaceBefore = false;
     return;
   }
 
@@ -954,7 +971,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
     sizeSlot = currentTextBlock->sizeSlotFor(scale, effectiveFontFamily);
   }
   currentTextBlock->addWord(partWordBuffer, fontStyle, false, nextWordContinues, partWordVisibleOffset, linkId,
-                            sizeSlot, effectivePreserveWhitespace);
+                            sizeSlot, effectivePreserveWhitespace || nextWordNoSpaceBefore);
   if (insideTableCell && !tableRowStacked) {
     tableRowTextBytes += wordBytes;
     size_t rowWords = currentTextBlock->size();
@@ -965,6 +982,7 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
   }
   partWordBufferIndex = 0;
   nextWordContinues = false;
+  nextWordNoSpaceBefore = false;
   listItemBulletOnly = false;
 }
 
@@ -982,6 +1000,7 @@ void ChapterHtmlSlimParser::breakTextLine(const BlockStyle& style) {
 void ChapterHtmlSlimParser::startNewTextBlock(const BlockStyle& blockStyle, const bool paragraphEnd) {
   if (stopRequested) return;
   nextWordContinues = false;  // New block = new paragraph, no continuation
+  nextWordNoSpaceBefore = false;
   capitalizePending = true;
   if (currentTextBlock) {
     // already have a text block running and it is empty - just reuse it
@@ -1706,6 +1725,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         self->flushPartWordBuffer();
       }
       self->nextWordContinues = false;
+      self->nextWordNoSpaceBefore = false;
       self->tableDepth += 1;
       self->depth += 1;
       return;
@@ -2674,8 +2694,33 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
       }
       // Whitespace is a real word boundary — reset continuation state
       self->nextWordContinues = false;
+      self->nextWordNoSpaceBefore = false;
       self->capitalizePending = true;
       // Skip the whitespace char
+      continue;
+    }
+
+    // ZWSP between glued text turns that boundary into a gap-less break. After whitespace
+    // the space stays, so the flags are left alone.
+    if (isZeroWidthSpaceAt(s, i, len)) {
+      const bool glued = self->partWordBufferIndex > 0 || self->nextWordContinues;
+      if (self->partWordBufferIndex > 0) self->flushPartWordBuffer();
+      if (glued) {
+        self->nextWordContinues = false;
+        self->nextWordNoSpaceBefore = true;
+      }
+      i += 2;
+      continue;
+    }
+
+    // Typographic spaces such as EN SPACE separate words like an ordinary space. In
+    // preserved whitespace they stay in the text as drawn characters.
+    if (!self->effectivePreserveWhitespace && isWordSeparatingUnicodeSpaceAt(s, i, len)) {
+      if (self->partWordBufferIndex > 0) self->flushPartWordBuffer();
+      self->nextWordContinues = false;
+      self->nextWordNoSpaceBefore = false;
+      self->capitalizePending = true;
+      i += 2;
       continue;
     }
 
@@ -2758,10 +2803,40 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
     // decoder can't interpret.
     if (self->partWordBufferIndex >= MAX_WORD_SIZE) {
       int safeLen = utf8SafeTruncateBuffer(self->partWordBuffer, self->partWordBufferIndex);
+      // Prefer a Thai word boundary, then the start of the last cluster: the text ends
+      // mid-word, and the next character may be a mark of the last cluster.
+      bool cutAtWord = false;
+      if (safeLen > 0) {
+        const std::string head(self->partWordBuffer, static_cast<size_t>(safeLen));
+        const auto breaks = ThaiWordBreak::breakByteOffsets(head);
+        // Breaks near the end can fall inside a word the buffer cut short, so the cut
+        // needs this many codepoints after it. 10 gave no wrong cuts on sample Thai prose;
+        // fewer did (for example เนื่อง|จาก, where the full text has เนื่องจาก).
+        constexpr size_t MIN_CODEPOINTS_AFTER_CUT = 10;
+        size_t codepointsAfter = 0;
+        size_t pos = head.size();
+        for (auto it = breaks.rbegin(); it != breaks.rend(); ++it) {
+          for (; pos > *it; --pos) {
+            if ((static_cast<uint8_t>(head[pos - 1]) & 0xC0) != 0x80) ++codepointsAfter;
+          }
+          if (codepointsAfter >= MIN_CODEPOINTS_AFTER_CUT) {
+            safeLen = static_cast<int>(*it);
+            cutAtWord = true;
+            break;
+          }
+        }
+        if (!cutAtWord) {
+          size_t lastCodepoint = head.size() - 1;
+          while (lastCodepoint > 0 && (static_cast<uint8_t>(head[lastCodepoint]) & 0xC0) == 0x80) --lastCodepoint;
+          if (const size_t cluster = ThaiWordBreak::clusterStart(head, lastCodepoint); cluster > 0) {
+            safeLen = static_cast<int>(cluster);
+          }
+        }
+      }
 
       if (safeLen < self->partWordBufferIndex && safeLen > 0) {
-        // Incomplete UTF-8 sequence at the end — save it before flushing
-        int overflow = self->partWordBufferIndex - safeLen;
+        // Keep the bytes after the cut for the next word.
+        const int overflow = self->partWordBufferIndex - safeLen;
         uint32_t overflowVisibleOffset = self->partWordVisibleOffset;
         const unsigned char* offsetPtr = reinterpret_cast<const unsigned char*>(self->partWordBuffer);
         const unsigned char* const safeEnd = offsetPtr + safeLen;
@@ -2769,16 +2844,15 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
           utf8NextCodepoint(&offsetPtr);
           overflowVisibleOffset++;
         }
-        char saved[4];
-        for (int j = 0; j < overflow; j++) {
-          saved[j] = self->partWordBuffer[safeLen + j];
-        }
+        // The flush writes only [0, safeLen]: text-transform never grows a word, and the
+        // terminator lands on the first kept byte.
+        const char firstKept = self->partWordBuffer[safeLen];
         self->partWordBufferIndex = safeLen;
         self->flushPartWordBuffer();
-        self->nextWordContinues = true;
-        for (int j = 0; j < overflow; j++) {
-          self->partWordBuffer[j] = saved[j];
-        }
+        self->partWordBuffer[safeLen] = firstKept;
+        memmove(self->partWordBuffer, self->partWordBuffer + safeLen, static_cast<size_t>(overflow));
+        self->nextWordContinues = !cutAtWord;
+        self->nextWordNoSpaceBefore = cutAtWord;
         self->partWordBufferIndex = overflow;
         self->partWordVisibleOffset = overflowVisibleOffset;
       } else {
@@ -2895,6 +2969,7 @@ void XMLCALL ChapterHtmlSlimParser::endElement(void* userData, const XML_Char* n
       self->flushPartWordBuffer();
     }
     self->nextWordContinues = false;
+    self->nextWordNoSpaceBefore = false;
     self->tableDepth -= 1;
     self->depth -= 1;
     LOG_DBG("EHP", "nested table flattened into enclosing cell");

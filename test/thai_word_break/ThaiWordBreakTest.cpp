@@ -79,3 +79,9 @@ TEST(ThaiWordBreak, ClusterStartInsideToneAndVowelStack) {
   EXPECT_EQ(ThaiWordBreak::clusterStart("กี่", 4), 0u);
   EXPECT_EQ(ThaiWordBreak::clusterStart("กี่คน", 9), 9u);
 }
+
+TEST(ThaiWordBreak, PrefersLongerEarlierWordBeforeUnknownName) {
+  // ข and ของ are both words before the unknown name คย็อง. The split inside the
+  // name is current behavior, not a goal.
+  EXPECT_EQ(segmented("ของคย็องไปบ้าน"), "ของ|คย็|อง|ไป|บ้าน");
+}
