@@ -1960,7 +1960,10 @@ void ParsedText::extractLine(const size_t breakIndex, const int pageWidth, const
       lineWordStyles[i] = static_cast<EpdFontFamily::Style>(lineWordStyles[i] | TextBlock::DISCRETIONARY_HYPHEN_FLAG);
     }
     if (logical + 1 < words.size() && visibleOffsetAt(logical + 1) > start) {
-      end = std::min(end, visibleOffsetAt(logical + 1));
+      // With no gap drawn before the next word, the range keeps the hidden text
+      // up to it (such as a ZWSP), so ranges show the same gaps as the page.
+      const bool gapless = logical + 1 < noSpaceBeforeVec.size() && noSpaceBeforeVec[logical + 1];
+      end = gapless ? visibleOffsetAt(logical + 1) : std::min(end, visibleOffsetAt(logical + 1));
     }
     sourceRanges.push_back({start, end});
   }
