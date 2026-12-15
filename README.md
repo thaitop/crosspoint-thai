@@ -113,10 +113,12 @@ KOReader sync, plugin ฯลฯ) ดูรายละเอียดได้�
 
 | Branch | ฐานจาก upstream | อุปกรณ์ | ทดสอบบนเครื่องจริง |
 | --- | --- | --- | --- |
-| `thai-2.1.0` | tag `2.1.0` | ทุกบอร์ดที่ upstream 2.1.0 รองรับ | Xteink X4 Pro |
+| `thai-stable` | upstream รุ่นเสถียรล่าสุด (ตอนนี้ tag `2.1.0`) | ทุกบอร์ดที่ upstream รุ่นนั้นรองรับ | Xteink X4 Pro |
 | `thai-eink4plus` | `feat-metalio-eink4plus` (Beta 7) | Metalio E-Ink4-Plus เท่านั้น | Metalio E-Ink4-Plus |
 
-บอร์ดอื่นใน `thai-2.1.0` build ผ่าน แต่ยังไม่ได้ทดสอบบนเครื่องจริง
+บอร์ดอื่นใน `thai-stable` build ผ่าน แต่ยังไม่ได้ทดสอบบนเครื่องจริง
+เมื่อ upstream ออกรุ่นเสถียรใหม่ จะ merge เข้า `thai-stable` เดิม ไม่สร้าง branch ใหม่
+(`thai-2.0.0` เก็บไว้เป็นประวัติของฐาน 2.0.0)
 
 งานไทยเก็บเป็น commit แยกตามหัวข้อบน tag ของ upstream
 เมื่อ upstream ออกเวอร์ชันใหม่ จะ rebase commit ชุดนี้ไปบน tag ใหม่
@@ -171,14 +173,14 @@ Picco ต้องไม่ flash ที่ offset 0x0 เพราะจะเ�
 ```bash
 git clone --recursive https://github.com/thaitop/crosspoint-thai
 cd crosspoint-thai
-git checkout thai-2.1.0        # หรือ thai-eink4plus
+git checkout thai-stable        # หรือ thai-eink4plus
 git submodule update --init --recursive
 ```
 
 ติดตั้ง [pioarduino PlatformIO Core](https://github.com/pioarduino/platformio-core)
 ตาม [getting started](./docs/contributing/getting-started.md)
 
-- `thai-2.1.0` ใช้ pioarduino **6.1.19** (6.2.0 ทำให้ env `default`, `slim`, `sticky` build ไม่ผ่าน)
+- `thai-stable` ใช้ pioarduino **6.1.19** (6.2.0 ทำให้ env `default`, `slim`, `sticky` build ไม่ผ่าน)
 - `thai-eink4plus` ใช้ pioarduino **6.2.0** ถ้าต้องใช้ทั้งสอง branch
   ให้แยก core dir ด้วย `PLATFORMIO_CORE_DIR`
 
@@ -273,9 +275,9 @@ cache layout ของบทหนังสือถูกเพิ่มเว�
 
 ### ออก release ใหม่ (thN)
 
-1. แก้ `thai_release = N` ใน `[crosspoint]` ของ `platformio.ini` ทั้ง `thai-2.1.0` และ
+1. แก้ `thai_release = N` ใน `[crosspoint]` ของ `platformio.ini` ทั้ง `thai-stable` และ
    `thai-eink4plus` แล้ว push ทั้งสอง branch
-2. ติด tag `th-N` ที่ commit ของ `thai-2.1.0` และ `th-N-plus` ที่ commit ของ `thai-eink4plus` แล้ว push tag
+2. ติด tag `th-N` ที่ commit ของ `thai-stable` และ `th-N-plus` ที่ commit ของ `thai-eink4plus` แล้ว push tag
 3. สร้าง release `th-N` บน GitHub แบบ **pre-release** ในคำอธิบายมีบรรทัด `มีอะไรใหม่:` ตามด้วยรายการ `- `
    (ข้อย่อยเว้นสองช่อง) หน้าเว็บติดตั้งจะแสดงรายการนี้ทุกรุ่น ข้อที่เป็นของรุ่นเดียวให้กำกับ เช่น `(E-Ink4-Plus)`
    ถ้าแก้คำอธิบายภายหลัง ต้องรัน workflow `pages-flasher.yml` ใหม่ หน้าเว็บจึงจะเปลี่ยน

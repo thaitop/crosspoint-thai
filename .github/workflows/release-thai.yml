@@ -2,7 +2,7 @@ name: Compile Thai Release
 
 # Build every device's firmware for a th-<N> release, attach it, promote the
 # pre-release to the latest release, and redeploy the web flasher.
-# Release steps: bump [crosspoint] thai_release to N on thai-2.1.0 and
+# Release steps: bump [crosspoint] thai_release to N on thai-stable and
 # thai-eink4plus, tag the Plus commit th-<N>-plus, then create release th-<N>
 # as a pre-release. A failed run leaves it a pre-release, which OTA and the
 # flasher ignore.
